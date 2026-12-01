@@ -99,7 +99,7 @@ const RULES: Rule[] = [
   [/^This model already produces the system's vectors; no switch is needed/, "embedding_switch_same_model", none],
   [/^An embedding model switch is already in progress/, "embedding_switch_busy", none],
   [/^Embedding jobs did not stop within/, "embedding_jobs_busy", none],
-  [/^Confirm the ChatGPT subscription terms/, "chatgpt_terms_required", none],
+  [/^Confirm the (?:ChatGPT|Claude) subscription terms/, "subscription_terms_required", none],
   [/^Embedding test failed: (.*)$/s, "embedding_test_failed", (m) => providerDetail(m[1])],
   ...FINGERPRINT_RULES,
 ];

@@ -135,6 +135,19 @@ test("registry: legacy ids and the openai/openai_compatible split", () => {
   }
 });
 
+test("registry: Claude Subscription signs in with Claude for analysis", () => {
+  const adapter = getAdapter("claude_subscription");
+  assert.ok(adapter);
+  assert.equal(adapter.spec.category, "subscription");
+  assert.equal(adapter.spec.keyRequired, false);
+  assert.equal(adapter.spec.auth, "oauth_claude");
+  assert.ok(providerSpecs("analysis").includes(adapter.spec));
+  assert.ok(!providerSpecs("embedding").includes(adapter.spec));
+  // The OAuth flow is distinct from the API-key adapter (same wire format, different auth).
+  assert.notEqual(adapter.chat, getAdapter("anthropic")?.chat);
+  assert.notEqual(adapter.listModels, getAdapter("anthropic")?.listModels);
+});
+
 test("registry: every thinkingOff points at a real option of that provider", () => {
   for (const s of providerSpecs()) {
     if (!s.thinkingOff) continue;

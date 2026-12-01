@@ -36,7 +36,7 @@ npm run typecheck # tsc -b --noEmit
 |------|------------------------------------|
 | FHIR validator / IG / 術語 | `fhirValidator.test.ts`、`fhirValidatorV2.test.ts`、`fhirValidator.v6.test.ts`、`fhirIg.test.ts`、`fhirCodeSystem.test.ts`、`fhirExternalTerminology.test.ts`、`fhirPath.test.ts`、`fhirRequiredElements.test.ts`、`fhirTestKit.test.ts` |
 | Grounding | `groundingTools.test.ts`、`grounding/*.test.ts` |
-| 模型 provider 與路由 | `providers/*.test.ts`、`admin/llmRouting*.test.ts`、`admin/llmErrorCodes.test.ts`、`admin/embeddingIdentity*.test.ts`、`admin/chatgptOAuth.qa.test.ts`、`embeddingService*.test.ts`、`analysisLlmClient*.test.ts`、`drugAnalysisService*.test.ts`、`rateLimiter.qa.test.ts` |
+| 模型 provider 與路由 | `providers/*.test.ts`、`admin/llmRouting*.test.ts`、`admin/llmErrorCodes.test.ts`、`admin/embeddingIdentity*.test.ts`、`admin/chatgptOAuth.qa.test.ts`、`admin/claudeOAuth.test.ts`、`embeddingService*.test.ts`、`analysisLlmClient*.test.ts`、`drugAnalysisService*.test.ts`、`rateLimiter.qa.test.ts` |
 | 載入器 | `loaders/icd.test.ts`、`loaders/loinc.test.ts`、`loaders/ig.test.ts`、`loaders/igRegistry.test.ts`、`loaders/embeddings.test.ts`、`loaders/batchPool.test.ts`、`loaders/drugRecordBuilder.test.ts`、`loaders/drugImageVariant.test.ts` |
 | 管理後台後端 | `admin/adminAuth.test.ts`、`admin/adminJobs.test.ts`、`admin/adminMcp.test.ts`、`admin/mcpToolExamples.test.ts`、`admin/igDependencies.test.ts`、`admin/igOrigin.test.ts`、`admin/igRemoval.test.ts`、`admin/termViz/termViz.test.ts`、`admin/fhirServerService.test.ts`、`admin/publicToolsSecurity.test.ts`、`admin/draftTarget.test.ts`、`admin/drugAssetResponse.test.ts` |
 | 其他 | `clinicalCalculators.test.ts`、`config.test.ts` |

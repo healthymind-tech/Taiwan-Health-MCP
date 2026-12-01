@@ -177,6 +177,17 @@ test("access token: expired → refresh, rotated refresh_token persisted", async
   assert.equal(row.oauth!.status, "ok");
 });
 
+test("access token: refresh → refresh_token_expires_at recomputed as now + 30 days", async () => {
+  row.oauth = cred({ refresh_token_expires_at: Date.now() - 1000 });
+  tokenEndpoint = async () => new Response(JSON.stringify({ access_token: "at-4", refresh_token: "rt-4", expires_in: 3600 }), { status: 200 });
+  const before = Date.now();
+  assert.equal(await getChatgptAccessToken(1), "at-4");
+  const exp = row.oauth!.refresh_token_expires_at;
+  assert.ok(typeof exp === "number", "refresh_token_expires_at stored");
+  const thirtyDays = 30 * 24 * 60 * 60 * 1000;
+  assert.ok(Math.abs(exp! - (before + thirtyDays)) < 60_000, `deadline ≈ 30 days out (got ${exp})`);
+});
+
 test("access token: two concurrent callers → exactly one refresh (in-process single flight)", async () => {
   row.oauth = cred();
   tokenEndpoint = async () => {

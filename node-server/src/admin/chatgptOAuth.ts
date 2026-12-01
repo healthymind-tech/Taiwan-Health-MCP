@@ -42,6 +42,8 @@ export interface ChatgptCredential {
   access_token: string;
   refresh_token: string;
   expires_at: number;
+  /** Refresh-token deadline in epoch ms (last successful exchange/refresh + 30 d). */
+  refresh_token_expires_at?: number;
   scope: string;
   sub: string;
   email: string;
@@ -52,18 +54,19 @@ export interface ChatgptCredential {
   last_error?: string;
 }
 
-/** What the admin UI may see about a sign-in — never the tokens. */
-export function credentialSummary(raw: unknown): Record<string, unknown> | null {
-  const c = raw as Partial<ChatgptCredential> | null;
-  if (!c || !c.client_id) return null;
-  return {
-    email: c.email ?? "",
-    status: c.status ?? "ok",
-    expires_at: c.expires_at ? new Date(c.expires_at).toISOString() : null,
-    connected_by: c.connected_by ?? "",
-    connected_at: c.connected_at ?? null,
-    last_error: c.last_error ?? null,
-  };
+export { credentialSummary } from "./oauthCredentials.js";
+
+/**
+ * Sign in with ChatGPT documents refresh tokens as valid for 30 days, with each
+ * successful refresh returning a replacement refresh token and a fresh 30-day
+ * lifetime (developers.openai.com token reference). The response carries no
+ * explicit deadline, so the deadline is computed from the last successful
+ * exchange or refresh.
+ */
+export const REFRESH_TOKEN_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
+
+export function refreshTokenExpiry(now = Date.now()): number {
+  return now + REFRESH_TOKEN_LIFETIME_MS;
 }
 
 // ── helpers ──────────────────────────────────────────────────────────────────
@@ -268,6 +271,7 @@ export async function completeChatgptLogin(opts: { callbackUrl: string; user: st
     access_token: String(tokens.access_token ?? ""),
     refresh_token: String(tokens.refresh_token ?? ""),
     expires_at: Date.now() + Number(tokens.expires_in ?? 3600) * 1000,
+    refresh_token_expires_at: refreshTokenExpiry(),
     scope,
     sub: String(claims.sub ?? ""),
     email: String(claims.email ?? ""),
@@ -416,6 +420,7 @@ async function refreshOnce(accountId: number): Promise<RefreshOutcome> {
       refresh_token: rotated,
       id_token: String(t.id_token ?? c.id_token),
       expires_at: Date.now() + (Number(t.expires_in) > 0 ? Number(t.expires_in) : 3600) * 1000,
+      refresh_token_expires_at: refreshTokenExpiry(),
       scope: String(t.scope ?? c.scope),
       status: "ok",
       last_error: undefined,

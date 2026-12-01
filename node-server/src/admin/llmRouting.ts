@@ -18,7 +18,7 @@
 import { query, withTransaction } from "../db.js";
 import { getAdapter, canonicalProviderId, legacyProviderId } from "../providers/registry.js";
 import type { ParamSpec, Role } from "../providers/types.js";
-import { credentialSummary } from "./chatgptOAuth.js";
+import { credentialSummary } from "./oauthCredentials.js";
 import {
   embeddingDimensions,
   isCoolingDown,
@@ -490,7 +490,7 @@ function normalizeAccount(input: AccountInput, existing?: ProviderAccount): Omit
   const spec = adapter.spec;
   const base_url = spec.baseUrl.fixed && spec.baseUrl.default ? spec.baseUrl.default : baseIn || spec.baseUrl.default || "";
   if (!isValidHttpUrl(base_url)) throw new ProfileValidationError(`'${base_url}' is not a valid http(s) URL`);
-  if (spec.auth && !existing) {
+  if (spec.auth && !existing?.oauth) {
     throw new ProfileValidationError(`${spec.label} accounts are connected by signing in, not with an API key.`);
   }
   const typedKey = typeof input.api_key === "string" ? input.api_key.trim() : "";

@@ -28,7 +28,6 @@ import {
   IconAlertTriangle,
   IconCheck,
   IconExternalLink,
-  IconInfoCircle,
   IconLock,
   IconPlugConnected,
   IconSearch,
@@ -44,7 +43,7 @@ import { BaseUrlField, isHttpUrl, MONO_INPUT } from "./fields";
 import { llmErrorText, llmText, type CodeParams } from "./llmErrors";
 import { llmKeys, type ProviderAccount } from "./llmApi";
 import { CATEGORY_LABEL, useProviders, type ProviderSpec } from "./profileModel";
-import { ChatgptSignIn, ChatgptTerms, RoleUseSwitch } from "./ChatgptConnect";
+import { SUBSCRIPTION_SIGN_IN, RoleUseSwitch, SubscriptionSignIn, SubscriptionTerms } from "./SubscriptionConnect";
 import { ProviderAvatar } from "./ProviderAvatar";
 import classes from "./models.module.css";
 
@@ -223,6 +222,7 @@ export function AccountWizard({
   const hasStoredKey = Boolean(existing?.has_api_key);
   const nameTaken = accounts.some((a) => a.id !== d.id && a.name.trim() === d.name.trim());
   const isOauth = Boolean(spec?.auth);
+  const signInConfig = spec?.auth ? SUBSCRIPTION_SIGN_IN[spec.id] : undefined;
   const termsAccepted = isOauth && (spec?.warnings ?? []).every((_, i) => accepted[i]);
   const urlValid = Boolean(spec?.baseUrl.fixed) || isHttpUrl(d.base_url);
   const step1Valid = isOauth
@@ -343,14 +343,14 @@ export function AccountWizard({
               <TextInput
                 label="帳號名稱"
                 withAsterisk
-                description="自己辨識用，例如「ChatGPT Pro（王醫師）」。必須唯一。"
+                description={`自己辨識用，例如「${signInConfig?.brand ?? "ChatGPT"} Pro（王醫師）」。必須唯一。`}
                 value={d.name}
                 onChange={(e) => setD({ ...d, name: e.currentTarget.value })}
                 error={nameError}
                 onBlur={() => setNameTouched(true)}
                 maxLength={120}
               />
-              {!existing && <ChatgptTerms spec={spec} accepted={accepted} onChange={setAccepted} />}
+              {!existing && <SubscriptionTerms spec={spec} accepted={accepted} onChange={setAccepted} />}
               <RoleUseSwitch value={d.allow_role_use} onChange={(v) => setD({ ...d, allow_role_use: v })} />
               {existing && (
                 <Switch label="啟用" checked={d.enabled} onChange={(e) => setD({ ...d, enabled: e.currentTarget.checked })} />
@@ -381,14 +381,6 @@ export function AccountWizard({
                 placeholder={hasStoredKey ? "已設定 — 留空則保留" : keyRequired ? "必填" : "選填"}
                 description={spec.keyHelp}
               />
-              {spec.id === "anthropic" && (
-                <Alert color="blue" icon={<IconInfoCircle size={18} />} p="sm" title="Claude 訂閱（Pro／Max）不能直接登入使用">
-                  <Text fz="xs">
-                    Anthropic 明文禁止第三方應用程式使用 Claude.ai 登入或訂閱憑證，且已在伺服器端封鎖。Max 與 Team 方案每月附 API credits：到 claude.ai 的帳單頁連結
-                    Console 組織即可領取，產生的是一般 API 金鑰，貼在上方即可，並適用商業條款。
-                  </Text>
-                </Alert>
-              )}
               {spec.params.some((p) => p.key === "base_model") && (
                 <TextInput
                   label="部署的基礎模型（選填）"
@@ -428,17 +420,20 @@ export function AccountWizard({
 
           {step === 2 && spec && isOauth && (
             <Stack gap="md">
-              <ChatgptSignIn
-                name={d.name}
-                existing={existing}
-                allowRoleUse={d.allow_role_use}
-                acknowledged={Boolean(existing) || termsAccepted}
-                onConnected={(id) => {
-                  setD((cur) => ({ ...cur, id }));
-                  // List the account's models right away (id passed explicitly: state is not re-rendered yet).
-                  test.mutate(id);
-                }}
-              />
+              {signInConfig && (
+                <SubscriptionSignIn
+                  config={signInConfig}
+                  name={d.name}
+                  existing={existing}
+                  allowRoleUse={d.allow_role_use}
+                  acknowledged={Boolean(existing) || termsAccepted}
+                  onConnected={(id) => {
+                    setD((cur) => ({ ...cur, id }));
+                    // List the account's models right away (id passed explicitly: state is not re-rendered yet).
+                    test.mutate(id);
+                  }}
+                />
+              )}
               {test.isPending && (
                 <Group gap="sm">
                   <Loader size="xs" />

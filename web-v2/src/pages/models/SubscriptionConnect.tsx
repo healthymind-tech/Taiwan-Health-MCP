@@ -1,6 +1,15 @@
+/**
+ * Subscription sign-in UI: the terms checklist, the role-use switch and the
+ * sign-in step itself (open the official login page → paste back the result).
+ *
+ * One shared component, driven by a per-provider config — ChatGPT and Claude
+ * differ in endpoints, paste-back format and wording only.
+ */
+
 import { Alert, Badge, Box, Button, Checkbox, Code, Group, List, Stack, Switch, Text, TextInput, ThemeIcon } from "@mantine/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { IconAlertTriangle, IconBrandOpenai, IconCheck, IconExternalLink, IconLink } from "@tabler/icons-react";
+import { IconAlertTriangle, IconBrandOpenai, IconCheck, IconExternalLink, IconLink, IconLogin2 } from "@tabler/icons-react";
+import type { ComponentType, ReactNode } from "react";
 import { useState } from "react";
 import { notify } from "@/components/notify";
 import { RelativeTime } from "@/components/RelativeTime";
@@ -11,8 +20,68 @@ import { MONO_INPUT } from "./fields";
 import type { ProviderSpec } from "./profileModel";
 import classes from "./models.module.css";
 
+export interface SubscriptionSignInConfig {
+  /** Short brand name used in texts, e.g. "ChatGPT" / "Claude". */
+  brand: string;
+  /** OAuth provider slug used in the admin API path. */
+  provider: "chatgpt" | "claude";
+  /** Icon used in the status box and the sign-in button. */
+  Icon: ComponentType<{ size?: number | string }>;
+  /** What the operator pastes back after signing in. */
+  pastePlaceholder: string;
+  looksRight: (v: string) => boolean;
+  wrongPasteHint: string;
+  /** Description of step 2 (what to copy, what the browser shows). */
+  pasteInstructions: ReactNode;
+  successNotify: (email: string) => string;
+  notes: string[];
+}
+
+export const SUBSCRIPTION_SIGN_IN: Record<string, SubscriptionSignInConfig> = {
+  chatgpt: {
+    brand: "ChatGPT",
+    provider: "chatgpt",
+    Icon: IconBrandOpenai,
+    pastePlaceholder: "http://127.0.0.1:1455/auth/callback?code=…&state=…",
+    looksRight: (v) => /^http:\/\/127\.0\.0\.1:\d+\/auth\/callback\?/.test(v.trim()),
+    wrongPasteHint: "這看起來不是登入後的網址",
+    pasteInstructions: (
+      <>
+        登入完成後，瀏覽器會跳到 <Code>http://127.0.0.1:1455/auth/callback</Code> 並顯示「無法連線」——這是正常的（伺服器不在你的電腦上）。請複製網址列的<b>完整網址</b>貼在這裡。
+      </>
+    ),
+    successNotify: (email) => `已連線 ChatGPT 帳號 ${email}`,
+    notes: [
+      "登入連結 15 分鐘內有效，且只能使用一次。",
+      "Token 只存在伺服器，不會顯示在任何畫面或匯出檔中；要中斷連線，刪除此帳號並到 ChatGPT 設定移除授權。",
+    ],
+  },
+  claude_subscription: {
+    brand: "Claude",
+    provider: "claude",
+    Icon: IconLogin2,
+    pastePlaceholder: "code#state",
+    looksRight: (v) => {
+      const t = v.trim();
+      return /^https?:\/\//i.test(t) || /^[^\s#]+#[^\s#]+$/.test(t) || t.length >= 8;
+    },
+    wrongPasteHint: "這看起來不是登入後的 code 或網址",
+    pasteInstructions: (
+      <>
+        登入完成後，瀏覽器會停在 Anthropic 的頁面上，並顯示一串 <Code>code#state</Code>。請複製這串 <b>code#state</b>（或完整網址）貼在這裡。
+      </>
+    ),
+    successNotify: (email) => `已連線 Claude 帳號 ${email}`,
+    notes: [
+      "登入連結 15 分鐘內有效，且只能使用一次。",
+      "Token 只存在伺服器，不會顯示在任何畫面或匯出檔中；要中斷連線，刪除此帳號並到 Claude 設定移除授權。",
+      "第三方應用使用 Claude 方案額度可能被以額外用量（extra usage）計費，不在方案內；請確認 Anthropic 條款與帳號設定。",
+    ],
+  },
+};
+
 /** Terms the operator must accept, one checkbox each, before signing in. */
-export function ChatgptTerms({ spec, accepted, onChange }: { spec: ProviderSpec; accepted: boolean[]; onChange: (next: boolean[]) => void }) {
+export function SubscriptionTerms({ spec, accepted, onChange }: { spec: ProviderSpec; accepted: boolean[]; onChange: (next: boolean[]) => void }) {
   const items = spec.warnings ?? [];
   return (
     <Alert color="amber" icon={<IconAlertTriangle size={18} />} title="使用前請逐條確認" p="sm">
@@ -48,17 +117,19 @@ export function RoleUseSwitch({ value, onChange }: { value: boolean; onChange: (
 }
 
 /**
- * Sign-in step: open OpenAI's sign-in in a new tab, then paste the address the
- * browser lands on (http://127.0.0.1:1455/auth/callback?…) — this server is
- * remote, so OpenAI's loopback redirect cannot reach it directly.
+ * Sign-in step: open the provider's official sign-in page in a new tab, then
+ * paste the result back — this server is remote, so the browser's redirect
+ * cannot reach it directly.
  */
-export function ChatgptSignIn({
+export function SubscriptionSignIn({
+  config,
   name,
   existing,
   allowRoleUse,
   acknowledged,
   onConnected,
 }: {
+  config: SubscriptionSignInConfig;
   name: string;
   existing: ProviderAccount | null;
   allowRoleUse: boolean;
@@ -69,10 +140,11 @@ export function ChatgptSignIn({
   const [started, setStarted] = useState<{ authorize_url: string; redirect_uri: string } | null>(null);
   const [pasted, setPasted] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const { brand, provider, Icon } = config;
 
   const start = useMutation({
     mutationFn: () =>
-      api.post<{ authorize_url: string; redirect_uri: string }>("/admin/api/llm/oauth/chatgpt/start", {
+      api.post<{ authorize_url: string; redirect_uri: string }>(`/admin/api/llm/oauth/${provider}/start`, {
         name,
         account_id: existing?.id,
         allow_role_use: allowRoleUse,
@@ -87,23 +159,23 @@ export function ChatgptSignIn({
   });
 
   const complete = useMutation({
-    mutationFn: () => api.post<{ account_id: number; email: string }>("/admin/api/llm/oauth/chatgpt/complete", { callback_url: pasted.trim() }),
+    mutationFn: () => api.post<{ account_id: number; email: string }>(`/admin/api/llm/oauth/${provider}/complete`, { callback_url: pasted.trim() }),
     onSuccess: async (r) => {
-      notify.success(`已連線 ChatGPT 帳號 ${r.email}`);
+      notify.success(config.successNotify(r.email));
       await qc.invalidateQueries({ queryKey: ["llm"] });
       onConnected(r.account_id, r.email);
     },
     onError: (e) => setError(llmErrorText(e)),
   });
 
-  const looksRight = /^http:\/\/127\.0\.0\.1:\d+\/auth\/callback\?/.test(pasted.trim());
+  const looksRight = config.looksRight(pasted.trim());
 
   return (
     <Stack gap="md">
       {existing?.oauth && (
         <Group gap="sm" className={classes.oauthStatus} data-bad={existing.oauth.status !== "ok" || undefined}>
           <ThemeIcon radius="xl" color={existing.oauth.status === "ok" ? "teal" : "red"} variant="light">
-            <IconBrandOpenai size={16} />
+            <Icon size={16} />
           </ThemeIcon>
           <Box style={{ flex: 1, minWidth: 0 }}>
             <Text fz="sm" fw={650} truncate="end">
@@ -130,21 +202,21 @@ export function ChatgptSignIn({
             <Badge circle size="lg">1</Badge>
             <Box style={{ flex: 1 }}>
               <Text fz="sm" fw={650}>
-                開啟 ChatGPT 登入
+                開啟 {brand} 登入
               </Text>
               <Text fz="xs" c="dimmed">
-                會在新分頁開啟 OpenAI 的官方登入頁。請允許「使用 ChatGPT 方案額度」。
+                會在新分頁開啟 {brand} 的官方登入頁。請允許相關權限（例如方案額度）。
               </Text>
               <Button
                 mt="xs"
                 size="sm"
-                leftSection={<IconBrandOpenai size={16} />}
+                leftSection={<Icon size={16} />}
                 rightSection={<IconExternalLink size={14} />}
                 onClick={() => start.mutate()}
                 loading={start.isPending}
                 disabled={!acknowledged || (!existing && !name.trim())}
               >
-                {existing ? "重新登入 ChatGPT" : "以 ChatGPT 登入"}
+                {existing ? `重新登入 ${brand}` : `以 ${brand} 登入`}
               </Button>
               {!acknowledged && (
                 <Text fz="xs" c="amber.7" mt={4}>
@@ -158,21 +230,20 @@ export function ChatgptSignIn({
             <Badge circle size="lg">2</Badge>
             <Box style={{ flex: 1, minWidth: 0 }}>
               <Text fz="sm" fw={650}>
-                貼回登入後的網址
+                貼回登入後的內容
               </Text>
               <Text fz="xs" c="dimmed">
-                登入完成後，瀏覽器會跳到 <Code>{started?.redirect_uri ?? "http://127.0.0.1:1455/auth/callback"}</Code> 並顯示「無法連線」——這是正常的（伺服器不在你的電腦上）。請複製網址列的
-                <b>完整網址</b>貼在這裡。
+                {config.pasteInstructions}
               </Text>
               <TextInput
                 mt="xs"
                 leftSection={<IconLink size={14} />}
-                placeholder="http://127.0.0.1:1455/auth/callback?code=…&state=…"
+                placeholder={config.pastePlaceholder}
                 value={pasted}
                 onChange={(e) => setPasted(e.currentTarget.value)}
                 disabled={!started}
                 styles={MONO_INPUT}
-                error={pasted.trim() && !looksRight ? "這看起來不是登入後的網址" : undefined}
+                error={pasted.trim() && !looksRight ? config.wrongPasteHint : undefined}
               />
               <Button mt="xs" size="sm" variant="light" leftSection={<IconCheck size={16} />} onClick={() => complete.mutate()} loading={complete.isPending} disabled={!started || !looksRight}>
                 完成連線
@@ -191,8 +262,9 @@ export function ChatgptSignIn({
       )}
 
       <List size="xs" c="dimmed" spacing={2}>
-        <List.Item>登入連結 15 分鐘內有效，且只能使用一次。</List.Item>
-        <List.Item>Token 只存在伺服器，不會顯示在任何畫面或匯出檔中；要中斷連線，刪除此帳號並到 ChatGPT 設定移除授權。</List.Item>
+        {config.notes.map((n, i) => (
+          <List.Item key={i}>{n}</List.Item>
+        ))}
       </List>
     </Stack>
   );
