@@ -429,8 +429,13 @@ export function AccountWizard({
                   acknowledged={Boolean(existing) || termsAccepted}
                   onConnected={(id) => {
                     setD((cur) => ({ ...cur, id }));
-                    // List the account's models right away (id passed explicitly: state is not re-rendered yet).
-                    test.mutate(id);
+                    if (existing) {
+                      // List the account's models right away (id passed explicitly: state is not re-rendered yet).
+                      test.mutate(id);
+                      return;
+                    }
+                    // The sign-in created the account on the server — there is nothing left to save, so close the wizard.
+                    onClose();
                   }}
                 />
               )}
@@ -546,9 +551,6 @@ export function AccountWizard({
             <Button variant={isOauth && !existing ? "filled" : "default"} onClick={() => setStep(2)} disabled={!step1Valid}>
               {isOauth ? (existing ? "下一步：重新登入" : "下一步：登入") : "下一步：測試"}
             </Button>
-          )}
-          {isOauth && !existing && step === 2 && d.id && (
-            <Button onClick={onClose}>完成</Button>
           )}
           {step >= 1 && (!isOauth || existing) && (
             <Button onClick={() => save.mutate()} loading={save.isPending} disabled={!step1Valid}>
