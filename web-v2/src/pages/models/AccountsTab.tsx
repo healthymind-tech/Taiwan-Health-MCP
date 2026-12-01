@@ -1,6 +1,6 @@
 import { ActionIcon, Badge, Box, Button, Card, Group, Menu, SimpleGrid, Skeleton, Stack, Switch, Text, Tooltip } from "@mantine/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { IconCircleCheck, IconCircleX, IconDots, IconKey, IconPencil, IconPlugConnected, IconPlus, IconTrash } from "@tabler/icons-react";
+import { IconCircleCheck, IconCircleX, IconClock, IconDots, IconKey, IconPencil, IconPlugConnected, IconPlus, IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
 import { confirmAction } from "@/components/confirm";
 import { EmptyState, ErrorState } from "@/components/EmptyState";
@@ -14,6 +14,24 @@ import { llmKeys, specFor, useAccounts, useRoutes, type ProviderAccount } from "
 import { useProviders } from "./profileModel";
 import { ProviderAvatar } from "./ProviderAvatar";
 import classes from "./models.module.css";
+
+/**
+ * "登入剩 N 天" badge for a subscription account, or null when the deadline is
+ * unknown (or the sign-in is already dead — the red 需重新登入 badge says it).
+ * Amber at ≤ 7 days, red at ≤ 3 days, mirroring Claude Code's 3-day warning.
+ */
+function expiryBadge(oauth: ProviderAccount["oauth"]): { color: string; label: string; date: string } | null {
+  if (!oauth || oauth.status !== "ok" || !oauth.refresh_expires_at) return null;
+  const exp = new Date(oauth.refresh_expires_at).getTime();
+  if (!Number.isFinite(exp)) return null;
+  const date = new Date(exp).toLocaleDateString("zh-TW", { year: "numeric", month: "2-digit", day: "2-digit" });
+  const ms = exp - Date.now();
+  if (ms <= 0) return { color: "red", label: "已到期", date };
+  const days = Math.floor(ms / 86_400_000);
+  if (days <= 3) return { color: "red", label: days === 0 ? "還剩不到 1 天" : `還剩 ${days} 天`, date };
+  if (days <= 7) return { color: "amber", label: `還剩 ${days} 天`, date };
+  return { color: "gray", label: `還剩 ${days} 天`, date };
+}
 
 export function AccountsTab() {
   const accounts = useAccounts();
@@ -138,6 +156,7 @@ function AccountCard({
     });
 
   const lt = a.last_test;
+  const expiry = expiryBadge(a.oauth);
   return (
     <Card className={classes.accountCard} style={{ animationDelay: `${index * 40}ms`, opacity: a.enabled ? 1 : 0.6 }} data-disabled={!a.enabled || undefined}>
       <Stack gap="sm">
@@ -189,6 +208,13 @@ function AccountCard({
                   {a.oauth.status === "ok" ? a.oauth.email || "已登入" : "需重新登入"}
                 </Badge>
               </Tooltip>
+              {expiry && (
+                <Tooltip label={`登入授權到期日：${expiry.date}`}>
+                  <Badge size="sm" variant="light" color={expiry.color} tt="none" leftSection={<IconClock size={11} />}>
+                    {expiry.label}
+                  </Badge>
+                </Tooltip>
+              )}
               {a.params.allow_role_use !== true && (
                 <Tooltip label="只能手動測試，不會被分析工作使用。可在編輯中開啟。">
                   <Badge size="sm" variant="outline" color="amber" tt="none">

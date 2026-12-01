@@ -171,6 +171,7 @@ const TEXT: Record<string, (p: CodeParams) => string> = {
   embedding_new_model_dims: (p) => `新模型回傳 ${s(p.returned)} 維向量，但設定為 ${s(p.dims)} 維。請把向量維度改為 ${s(p.returned)}。`,
   embedding_reindex_confirm: () => "請輸入 REINDEX 確認：所有現有向量都會被刪除並重建。",
   embedding_jobs_busy: () => "向量工作在 2 分鐘內沒有停止，請等它們結束後再試。",
+  subscription_terms_required: () => "請先勾選所有確認項目。",
   chatgpt_terms_required: () => "請先勾選所有確認項目。",
   // embedding endpoint diagnosis (node-server/src/admin/embeddingDiagnosis.ts)
   embedding_model_not_found: (p) => {
@@ -215,6 +216,22 @@ export function reindexEstimate(p: CodeParams | undefined): string {
 
 /** Known English phrasings without a code (older server, sign-in flow). */
 const LEGACY: [RegExp, string][] = [
+  // Claude sign-in phrasings (mirror the ChatGPT entries below; order matters:
+  // the specific Claude rules must come before the shared ones).
+  [/Claude sign-in was not completed: access_denied/i, "你在 Anthropic 授權頁拒絕了授權。"],
+  [/Claude sign-in was not completed/i, "Claude 登入未完成，請確認授權頁的回應後重新登入。"],
+  [/Claude token exchange failed/i, "與 Anthropic 交換授權失敗，請重新登入。"],
+  [/Confirm the Claude subscription terms/i, "請先勾選所有確認項目。"],
+  [/start the Claude sign-in again/i, "登入連結已過期或已使用過，請重新按「以 Claude 登入」。"],
+  [/The pasted text has no authorization code/i, "貼上的內容裡沒有授權碼，請確認複製的是登入完成後的 code#state。"],
+  [/That is the sign-in link/i, "這是登入連結本身。請貼上登入完成後 Anthropic 頁面顯示的 code#state（或登入完成後的完整網址）。"],
+  [/This Claude account is not signed in/i, "Claude 帳號未登入，請到 Provider 帳號重新登入。"],
+  [/Claude subscription accounts need a signed-in provider account/i, "Claude 訂閱帳號需要已登入的 Provider 帳號。"],
+  [/Claude sign-in expired or was revoked/i, "Claude 登入已過期或被撤銷，請到 Provider 帳號重新登入。"],
+  [/Claude sign-in is no longer valid/i, "Claude 登入已失效，請到 Provider 帳號重新登入。"],
+  [/Claude token refresh returned no access token/i, "Claude 權杖續約沒有回傳有效 token，請稍後再試。"],
+  [/Claude returned no usable tokens/i, "Anthropic 沒有核發可用的權杖，請重新登入。"],
+  [/not a Claude Subscription account/i, "此帳號不是 Claude Subscription 帳號。"],
   [/expired or was already used/i, "登入連結已過期或已使用過，請重新按「以 ChatGPT 登入」。"],
   [/not a URL/i, "貼上的不是網址。請複製登入後瀏覽器網址列的完整網址（以 http://127.0.0.1:1455/auth/callback 開頭）。"],
   [/no authorization code/i, "貼上的網址裡沒有授權碼，請確認複製的是登入完成後的網址。"],

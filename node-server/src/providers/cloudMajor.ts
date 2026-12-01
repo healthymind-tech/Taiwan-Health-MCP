@@ -177,6 +177,21 @@ function anthropicHeaders(p: LlmProfile): Record<string, string> {
   return h;
 }
 
+/** Beta header required when authenticating with an OAuth access token. */
+const OAUTH_BETA = "oauth-2025-04-20";
+
+async function oauthAnthropicHeaders(p: LlmProfile): Promise<Record<string, string>> {
+  if (!p.account_id) throw new Error("Claude subscription accounts need a signed-in provider account.");
+  // Imported lazily: the OAuth module sits in admin/ and imports the routing layer.
+  const { getClaudeAccessToken } = await import("../admin/claudeOAuth.js");
+  const token = await getClaudeAccessToken(p.account_id);
+  return {
+    "anthropic-version": ANTHROPIC_VERSION,
+    authorization: `Bearer ${token}`,
+    "anthropic-beta": OAUTH_BETA,
+  };
+}
+
 /** `thinking` object for the Messages API (also passed through Bedrock). */
 export function claudeThinking(params: LlmProfile["params"], maxTokens: number): Json | undefined {
   const mode = pStr(params, "thinking");
@@ -219,9 +234,14 @@ function adaptClaude(body: Json, low: string): string | null {
   return null;
 }
 
-async function anthropicChat(p: LlmProfile, req: ChatRequest, ctx: CallContext): Promise<ChatResult> {
+async function anthropicChatWith(
+  p: LlmProfile,
+  req: ChatRequest,
+  ctx: CallContext,
+  headers: () => Promise<Record<string, string>>,
+): Promise<ChatResult> {
   const url = `${ANTHROPIC_BASE_URL}/v1/messages`;
-  const { json, dropped } = await postAdaptive(ctx, url, anthropicHeaders(p), buildAnthropicBody(p, req), CLAUDE_DROPPABLE, adaptClaude);
+  const { json, dropped } = await postAdaptive(ctx, url, await headers(), buildAnthropicBody(p, req), CLAUDE_DROPPABLE, adaptClaude);
   if (json.type === "error") {
     const e = (json.error ?? {}) as Json;
     throw new ProviderReplyError(`Anthropic error: ${String(e.message ?? JSON.stringify(e)).slice(0, 300)}`);
@@ -261,19 +281,36 @@ async function anthropicChat(p: LlmProfile, req: ChatRequest, ctx: CallContext):
   };
 }
 
-async function anthropicModels(p: LlmProfile, role: Role, ctx: CallContext): Promise<string[]> {
+const anthropicChat = (p: LlmProfile, req: ChatRequest, ctx: CallContext): Promise<ChatResult> =>
+  anthropicChatWith(p, req, ctx, async () => anthropicHeaders(p));
+
+const claudeSubscriptionChat = (p: LlmProfile, req: ChatRequest, ctx: CallContext): Promise<ChatResult> =>
+  anthropicChatWith(p, req, ctx, () => oauthAnthropicHeaders(p));
+
+async function anthropicModelsWith(
+  p: LlmProfile,
+  role: Role,
+  ctx: CallContext,
+  headers: () => Promise<Record<string, string>>,
+): Promise<string[]> {
   if (role === "embedding") return [];
   const ids: string[] = [];
   let after: string | undefined;
   for (let page = 0; page < 20; page += 1) {
     const qs = `limit=1000${after ? `&after_id=${encodeURIComponent(after)}` : ""}`;
-    const json = await getJson(ctx, `${ANTHROPIC_BASE_URL}/v1/models?${qs}`, anthropicHeaders(p));
+    const json = await getJson(ctx, `${ANTHROPIC_BASE_URL}/v1/models?${qs}`, await headers());
     for (const m of (json.data as Json[] | undefined) ?? []) if (m?.id) ids.push(String(m.id));
     if (!json.has_more || !json.last_id) break;
     after = String(json.last_id);
   }
   return ids.sort();
 }
+
+const anthropicModels = (p: LlmProfile, role: Role, ctx: CallContext): Promise<string[]> =>
+  anthropicModelsWith(p, role, ctx, async () => anthropicHeaders(p));
+
+const claudeSubscriptionModels = (p: LlmProfile, role: Role, ctx: CallContext): Promise<string[]> =>
+  anthropicModelsWith(p, role, ctx, () => oauthAnthropicHeaders(p));
 
 export const anthropic: ProviderAdapter = {
   spec: {
@@ -294,6 +331,30 @@ export const anthropic: ProviderAdapter = {
   },
   chat: anthropicChat,
   listModels: anthropicModels,
+};
+
+export const claudeSubscription: ProviderAdapter = {
+  ...anthropic,
+  spec: {
+    ...anthropic.spec,
+    id: "claude_subscription",
+    label: "Claude Subscription (Sign in with Claude)",
+    category: "subscription",
+    description:
+      "以 Claude Pro、Max 或 Team 方案帳號登入，用方案額度呼叫 Claude。不需要 API 金鑰。登入是 Anthropic 未公開的方案流程，請先確認帳號方案符合方案內含額度。",
+    keyRequired: false,
+    auth: "oauth_claude",
+    keyHelp: "以 Claude 帳號登入取得授權，不使用 API 金鑰。",
+    docsUrl: "https://code.claude.com/docs/en/authentication",
+    warnings: [
+      "Anthropic 未公開此登入流程（非正式 API）：端點、scopes 與 client id 可能隨時變更。本系統使用 Claude Code 相同的流程與範圍。",
+      "Anthropic 的服務條款不允許第三方應用提供 claude.ai 登入或代理方案額度；第三方使用方案可能被以額外用量（extra usage）計費，不在方案內。",
+      "用量算在該帳號的方案額度內（含額度與速率限制）；額度用完時請求會失敗。",
+      "一個登入只屬於登入的那位管理員，不可多人共用帳號。",
+    ],
+  },
+  chat: claudeSubscriptionChat,
+  listModels: claudeSubscriptionModels,
 };
 
 // ── Google Gemini ───────────────────────────────────────────────────────────

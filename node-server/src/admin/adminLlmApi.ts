@@ -23,6 +23,8 @@
  *   GET    /admin/api/llm/embedding/health      → per-member probe of the embedding role (cached 60 s; POST {fresh:true} re-probes)
  *   POST   /admin/api/llm/oauth/chatgpt/start       { name, account_id?, allow_role_use? } → { authorize_url, redirect_uri }
  *   POST   /admin/api/llm/oauth/chatgpt/complete    { callback_url } → { account_id, email }
+ *   POST   /admin/api/llm/oauth/claude/start        { name, account_id?, allow_role_use? } → { authorize_url, redirect_uri }
+ *   POST   /admin/api/llm/oauth/claude/complete     { callback_url } → { account_id, email }
  */
 
 import * as adminSettings from "./adminSettings.js";
@@ -285,6 +287,30 @@ export async function handleLlmApi(
           }
         }
         reply(200, { ok: answered !== null, answered_by: answered, order: order.map((l) => l.id), attempts });
+        return true;
+      }
+    }
+
+    // ── Claude subscription sign-in (Claude Code OAuth flow) ──
+    if (res === "oauth" && idPart === "claude" && method === "POST") {
+      const oauth = await import("./claudeOAuth.js");
+      if (action === "start") {
+        if (body.acknowledged !== true) throw new ProfileValidationError("Confirm the Claude subscription terms before signing in.");
+        reply(
+          200,
+          await oauth.startClaudeLogin({
+            name: String(body.name ?? ""),
+            accountId: body.account_id ? Number(body.account_id) : null,
+            allowRoleUse: body.allow_role_use === true,
+            user,
+          }),
+        );
+        return true;
+      }
+      if (action === "complete") {
+        const done = await oauth.completeClaudeLogin({ callbackUrl: String(body.callback_url ?? ""), user });
+        await refresh();
+        reply(200, { ok: true, ...done });
         return true;
       }
     }

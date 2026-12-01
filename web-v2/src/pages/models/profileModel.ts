@@ -52,7 +52,7 @@ export interface ProviderSpec {
   embeddingBatchLimit?: number;
   thinkingOff?: { key: string; value: string };
   /** Connected by signing in rather than with a key. */
-  auth?: "oauth_chatgpt";
+  auth?: "oauth_chatgpt" | "oauth_claude";
   warnings?: string[];
 }
 
@@ -60,7 +60,7 @@ export const CATEGORY_LABEL: Record<ProviderSpec["category"], string> = {
   cloud: "雲端服務",
   asia: "亞洲雲端服務",
   selfhost: "自架",
-  subscription: "訂閱帳號登入",
+  subscription: "Subscription",
 };
 
 export function useProviders() {

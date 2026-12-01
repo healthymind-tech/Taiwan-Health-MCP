@@ -20,7 +20,7 @@ export interface ProviderAccount {
   last_test: { ok: boolean; message?: string; code?: string; params?: Record<string, unknown>; at?: string; model_count?: number } | null;
   has_api_key: boolean;
   /** Subscription sign-in summary (never tokens). */
-  oauth: { email: string; status: string; expires_at: string | null; connected_by: string; connected_at: string | null; last_error: string | null } | null;
+  oauth: { email: string; status: string; expires_at: string | null; refresh_expires_at: string | null; connected_by: string; connected_at: string | null; last_error: string | null } | null;
   created_at: string;
   updated_at: string;
 }

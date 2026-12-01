@@ -78,7 +78,7 @@ export interface ProviderSpec {
   /** The param setting that turns thinking off, for the test panel's one-click fix. */
   thinkingOff?: { key: string; value: string };
   /** Signed in with an account instead of an API key (the UI runs that flow). */
-  auth?: "oauth_chatgpt";
+  auth?: "oauth_chatgpt" | "oauth_claude";
   /** Shown before the operator can connect (consumer terms, preview limits…). */
   warnings?: string[];
 }

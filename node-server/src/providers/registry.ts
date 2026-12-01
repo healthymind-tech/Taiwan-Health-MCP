@@ -6,7 +6,7 @@
 
 import { ADAPTERS as ASIA } from "./asia.js";
 import { ADAPTERS as CLOUD_COMPAT } from "./cloudCompat.js";
-import { ADAPTERS as CLOUD_MAJOR } from "./cloudMajor.js";
+import { ADAPTERS as CLOUD_MAJOR, claudeSubscription } from "./cloudMajor.js";
 import { ADAPTERS as CLOUD_SPECIALIST } from "./cloudSpecialist.js";
 import { chatgpt } from "./chatgpt.js";
 import { azureOpenai, openai } from "./openai.js";
@@ -23,6 +23,7 @@ const ALL: ProviderAdapter[] = [
   openaiCompatible,
   ollama,
   chatgpt,
+  claudeSubscription,
 ];
 
 /**
@@ -34,6 +35,7 @@ const THINKING_OFF: Record<string, { key: string; value: string }> = {
   openai: { key: "reasoning_effort", value: "none" },
   azure_openai: { key: "reasoning_effort", value: "none" },
   anthropic: { key: "thinking", value: "disabled" },
+  claude_subscription: { key: "thinking", value: "disabled" },
   gemini: { key: "thinking_level", value: "minimal" },
   bedrock: { key: "thinking", value: "disabled" },
   mistral: { key: "reasoning_effort", value: "none" },

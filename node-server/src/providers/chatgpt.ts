@@ -157,7 +157,7 @@ async function listModels(p: LlmProfile, _role: "analysis" | "embedding", ctx: C
 export const chatgpt: ProviderAdapter = {
   spec: {
     id: "chatgpt",
-    label: "ChatGPT 訂閱（Sign in with ChatGPT）",
+    label: "ChatGPT Subscription (Sign in with ChatGPT)",
     category: "subscription",
     description:
       "用 ChatGPT Plus／Pro 帳號登入，以方案額度呼叫模型（OpenAI 官方預覽功能，僅限開源／自架應用）。不需要 API 金鑰，用量算在該帳號的方案內。",
