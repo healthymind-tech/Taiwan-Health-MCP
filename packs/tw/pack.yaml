@@ -1,0 +1,98 @@
+# Taiwan Pack — manifest (phase 2 shell).
+#
+# Phase 2 of the core / country-pack split: this pack is a SHELL. Every entry
+# below points at code and data that still live in the core (node-server/src/,
+# fhir-code/, the database). The loader reads and validates this file and
+# reports it at startup; nothing here changes what a tool returns yet.
+#
+# Paths under `impl` / `source` are relative to the repository root, so the
+# loader can check that the code each entry points at really exists.
+# `status: shell` marks an entry whose behaviour is still hard-coded in the core:
+# the value documents that behaviour, it does not drive it. Phases 3-4 move the
+# code under packs/tw/ and flip the entry to `status: active`.
+
+id: tw
+name: Taiwan
+jurisdiction: TW
+version: 0.1.0
+# Range over SERVER_VERSION (node-server/src/toolVersions.ts). The planning doc
+# wrote ">=2.0.0 <3.0.0" for the future Core 2.0; today's server is 1.x.
+core: ">=1.1.0 <2.0.0"
+locales: [zh-TW, en]
+
+# FHIR packages this pack expects. Not installed by the loader yet: IGs are still
+# installed from the admin console (IG 套件庫) and the default IG is the
+# `is_default` row of fhir.ig_packages. The loader only lists them.
+fhir_packages:
+  - tw.gov.mohw.twcore
+  - tw.gov.mohw.nhi.pas
+
+defaults:
+  status: shell
+  base_ig: tw.gov.mohw.twcore
+  profiles:
+    Patient: Patient-twcore
+    Observation: Observation-laboratory-result-twcore
+  # IG aliases are derived from installed IG titles by igDiscovery.ts today.
+  ig_aliases:
+    健保事前審查: tw.gov.mohw.nhi.pas
+  impl: node-server/src/igDiscovery.ts
+
+terminology:
+  icd10:
+    status: shell
+    edition: icd-10-cm
+    language: zh-TW
+    impl: node-server/src/icdService.ts
+  lab_reference_ranges:
+    status: shell
+    # Loaded into loinc.reference_ranges by the LOINC import (env LOINC_RANGES_CSV).
+    source: fhir-code/loinc/lab_reference_ranges.csv
+    impl: node-server/src/loaders/loinc.ts
+  local_lab_map:
+    status: shell
+    # The Taiwan local-lab → LOINC mapping (env LOINC_MAPPING_CSV).
+    source: fhir-code/loinc/taiwan_mapping.csv
+    impl: node-server/src/loaders/loinc.ts
+
+clinical:
+  status: shell
+  impl: node-server/src/clinicalCalculators.ts
+  bmi_cutoffs: { overweight: 24, obese: 27 }
+  egfr_equation: ckd-epi-2021
+
+rules:
+  lexicon:
+    status: shell
+    impl: node-server/src/grounding/twLexiconData.ts
+  calendar:
+    status: shell
+    impl: node-server/src/recordChecks/dateSuggestions.ts
+  identifiers:
+    status: shell
+    impl: node-server/src/recordChecks/identifiers.ts
+  grounding/tw-pas:
+    status: shell
+    impl: node-server/src/grounding/checkGrounding.ts
+
+providers:
+  drug:
+    status: shell
+    impl: node-server/src/drugService.ts
+    tools: [search_drug, get_drug_details, get_drug_asset_links, query_fhir_medication]
+  pill:
+    status: shell
+    impl: node-server/src/drugService.ts
+    tools: [identify_unknown_pill]
+  food:
+    status: shell
+    impl: node-server/src/foodService.ts
+    tools: [query_food_nutrition, query_food_ingredient, search_foods_by_nutrient, analyze_meal_nutrition]
+  supplement:
+    status: shell
+    impl: node-server/src/supplementsService.ts
+    tools: [search_health_supplements]
+
+license:
+  # TFDA Open Data is public; SNOMED / LOINC / ICD source files are not part of the pack.
+  redistributable: true

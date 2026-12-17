@@ -44,6 +44,7 @@ import { Drain, HeapWatch, LagWatch, ROTATE_EXIT_CODE, heapWatchOptionsFromEnv, 
 import { heapUsedRatio, onMajorGc } from "./toolConcurrency.js";
 import { officialValidator } from "./officialValidator.js";
 import { shedTrackedCaches } from "./memSize.js";
+import { initPacks } from "./packs/loader.js";
 
 /** express.json keeps the raw body bytes here (`verify`), so a tool can re-read an argument losslessly (requestContext.ts). */
 type RawBodyRequest = Request & { rawBody?: Buffer };
@@ -83,6 +84,11 @@ async function bootstrapResources(): Promise<void> {
   const cfg = config();
   configureLogLevel(cfg.logLevel);
   logAdminConsoleState(cfg);
+
+  // Country packs (phase 2 shell): read packs/<id>/pack.yaml for PACKS (default tw).
+  // Nothing reads the result for behaviour yet. Throws only when PACKS was set
+  // explicitly and a pack failed to load — that must stop startup.
+  initPacks();
 
   try {
     initPool();

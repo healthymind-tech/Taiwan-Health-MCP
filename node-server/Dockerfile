@@ -33,6 +33,10 @@ COPY public/samples/ ./public/samples/
 # restore). Resolved as dist/../data (conceptSearch/bundled.ts bundledDataDir). ~2.6 MB.
 COPY node-server/data/ ./data/
 
+# Country-pack manifests (packs/<id>/pack.yaml), read at startup by packs/loader.ts
+# (resolved as dist/../packs → /app/packs; override PACKS_DIR).
+COPY packs/ ./packs/
+
 # MCP transport port (overridden by MCP_PORT at runtime).
 EXPOSE 8000
 # Metrics port.
