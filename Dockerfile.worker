@@ -50,6 +50,10 @@ COPY node-server/package.json ./node-server/package.json
 # (conceptSearch/bundled.ts bundledDataDir) → /app/node-server/data.
 COPY node-server/data/ ./node-server/data/
 
+# Country-pack manifests (packs/<id>/pack.yaml), resolved by packs/loader.ts as
+# dist/../../packs → /app/packs (override PACKS_DIR).
+COPY packs/ ./packs/
+
 # The Analysis LM system prompt ships with the code and is read at analysis time.
 COPY src/prompts/ ./src/prompts/
 

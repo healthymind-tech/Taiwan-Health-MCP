@@ -159,6 +159,8 @@ services:
       - DATABASE_URL=postgresql://${POSTGRES_USER:-mcp}:${POSTGRES_PASSWORD}@pgbouncer:5432/${POSTGRES_DB:-taiwan_health}
       - REDIS_URL=redis://redis:6379/0
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      # Country packs (packs/<id>/pack.yaml); empty → tw. Phase 2 shell: no behaviour change.
+      - PACKS=${PACKS:-}
       - ADMIN_ENABLED=${ADMIN_ENABLED:-true}
       - ADMIN_USERNAME=${ADMIN_USERNAME:-admin}
       - ADMIN_PASSWORD_HASH=${ADMIN_PASSWORD_HASH:-}
@@ -270,6 +272,8 @@ services:
       - DATABASE_URL=postgresql://${POSTGRES_USER:-mcp}:${POSTGRES_PASSWORD}@pgbouncer:5432/${POSTGRES_DB:-taiwan_health}
       - REDIS_URL=redis://redis:6379/0
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      # Country packs (packs/<id>/pack.yaml); empty → tw. Phase 2 shell: no behaviour change.
+      - PACKS=${PACKS:-}
       # Required so the worker can pgp_sym_decrypt FHIR OAuth tokens / client
       # secrets (same key as `app`; falls back to ADMIN_SESSION_SECRET). Without
       # it the key is empty and pgcrypto raises "Illegal argument to function".
